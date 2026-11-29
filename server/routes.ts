@@ -4335,21 +4335,21 @@ Réponds en 2-4 phrases max, sois direct et utile.`;
       const existing = await db.select().from(premiumRequests)
         .where(and(eq(premiumRequests.userId, userId), eq(premiumRequests.status, "pending")))
         .limit(1);
+      // Demande déjà en attente : mise à jour (formule, opérateur, numéro) et lien WhatsApp
+      // renvoyé quand même — avant, le patient ne pouvait plus envoyer sa capture.
+      let request: any;
       if (existing.length > 0) {
-        return res.json({ success: true, request: existing[0], alreadyPending: true });
+        [request] = await db.update(premiumRequests)
+          .set({ method, phone, amount: planAmount })
+          .where(eq(premiumRequests.id, existing[0].id))
+          .returning();
+      } else {
+        const newRef = "GS-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+        [request] = await db.insert(premiumRequests).values({
+          userId, reference: newRef, method, phone, amount: planAmount, status: "pending",
+        }).returning();
       }
-
-      // Générer une référence unique
-      const ref = "GS-" + Math.random().toString(36).substring(2, 8).toUpperCase();
-
-      const [request] = await db.insert(premiumRequests).values({
-        userId,
-        reference: ref,
-        method,
-        phone,
-        amount: planAmount,
-        status: "pending",
-      }).returning();
+      const ref = request.reference;
 
       // Récupérer infos utilisateur pour le message
       const [userInfo] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -4358,17 +4358,18 @@ Réponds en 2-4 phrases max, sois direct et utile.`;
       // Message WhatsApp pour le propriétaire
       const methodLabel = method === "mtn_momo" ? "MTN MoMo" : "Orange Money";
       const msg = encodeURIComponent(
-        `💳 Nouvelle demande Premium GlowScan\n\n` +
-        `👤 Utilisateur : ${userName}\n` +
-        `📱 Téléphone paiement : ${phone}\n` +
-        `💰 Méthode : ${methodLabel}\n` +
-        `🔑 Référence : ${ref}\n` +
-        `💵 Montant : ${planAmount} FCFA (${PREMIUM_PLANS[plan].label.toLowerCase()})\n\n` +
-        `➡️ Confirmer via le dashboard Admin GlowScan`
+        `GlowScan Plus — paiement effectué\n\n` +
+        `Client : ${userName}\n` +
+        `Numéro qui a payé : ${phone}\n` +
+        `Opérateur : ${methodLabel}\n` +
+        `Formule : ${PREMIUM_PLANS[plan].label}\n` +
+        `Montant : ${planAmount.toLocaleString("fr-FR")} FCFA\n` +
+        `Référence : ${ref}\n\n` +
+        `Voici la capture du SMS de confirmation :`
       );
 
       const ownerWaUrl = `https://wa.me/${OWNER_WHATSAPP}?text=${msg}`;
-      res.json({ success: true, request, ownerWaUrl });
+      res.json({ success: true, request, ownerWaUrl, alreadyPending: existing.length > 0 });
     } catch (err) {
       console.error("[premium/request] error:", err);
       res.status(500).json({ message: "Erreur serveur" });

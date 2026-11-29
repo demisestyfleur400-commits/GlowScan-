@@ -51,7 +51,6 @@ export default function DermPublicProfile() {
   const [provider, setProvider] = useState<"monetbil" | "cinetpay" | "simulated">("simulated");
   const [consultationId, setConsultationId] = useState<number | null>(null);
   const [stage, setStage] = useState<"form" | "manual" | "waiting" | "paid">("form");
-  const [txn, setTxn] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -145,17 +144,23 @@ export default function DermPublicProfile() {
     } finally { setBusy(false); }
   };
 
-  const submitTxn = async () => {
-    if (!consultationId || txn.trim().length < 6) return;
+  // « J'ai payé » : plus d'ID de transaction à recopier. WhatsApp s'ouvre avec le message
+  // déjà rédigé ; le patient y joint la capture du SMS. GlowScan est aussi prévenu (e-mail)
+  // qu'un paiement est à confirmer.
+  const sendProof = async () => {
+    if (!consultationId || !d) return;
+    const text = `Bonjour GlowScan,\nJ'ai payé ${formatF(d.price)} par ${pm.label} pour ma consultation avec ${drName(d.fullName)}.\nRéférence : Consultation ${consultationId}\nNuméro qui a payé : ${cmNational(phone) || phone || "—"}\n\nVoici la capture du SMS de confirmation :`;
+    window.open(`https://wa.me/${ORDER_WHATSAPP}?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
     setBusy(true);
     try {
       await fetch(`/api/consultations/${consultationId}/payment-ref`, {
         method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ref: txn.trim() }),
+        body: JSON.stringify({ ref: `Capture WhatsApp · ${pm.label} · ${cmNational(phone) || phone || "numéro non saisi"}` }),
       });
       trackFunnel("payment_ref_submitted");
-      setStage("waiting");
-    } catch { setErr("Erreur réseau. Réessayez."); } finally { setBusy(false); }
+    } catch { /* le message WhatsApp est parti : la vérification se fera quand même */ }
+    setBusy(false);
+    setStage("waiting");
   };
 
   const pm = op === "mtn" ? PAY_METHODS.mtn : PAY_METHODS.orange;
@@ -265,16 +270,15 @@ export default function DermPublicProfile() {
                 {copied ? "Numéro copié" : "Copier le numéro"}
               </button>
             </div>
-            <label className="flex flex-col gap-1.5 text-[13.5px] font-semibold">ID de la transaction (dans le SMS de l'opérateur)
-              <input value={txn} onChange={(e) => setTxn(e.target.value)} className={input} style={{ borderColor: G.line }} />
-            </label>
+            <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-[13.5px] leading-relaxed" style={{ color: G.text }}>
+              <li>Envoyez le paiement, puis faites une capture d'écran du SMS de confirmation.</li>
+              <li>Appuyez sur le bouton vert : WhatsApp s'ouvre avec votre message déjà écrit.</li>
+              <li>Joignez la capture et envoyez. Votre dossier part au médecin dès la vérification.</li>
+            </ol>
             {err && <span className="text-[13.5px]" style={{ color: G.red }}>{err}</span>}
-            <button type="button" onClick={submitTxn} disabled={busy || txn.trim().length < 6} className={btn} style={{ background: G.dark }}>J'ai payé</button>
-            <span className="text-center text-[12.5px]" style={{ color: G.muted }}>ou, si vous n'avez pas l'ID sous la main :</span>
-            <a href={`https://wa.me/${ORDER_WHATSAPP}?text=${encodeURIComponent(`Bonjour GlowScan,\nJ'ai payé ${formatF(d.price)} par ${pm.label} pour ma consultation avec ${drName(d.fullName)}.\nRéférence : Consultation ${consultationId || "—"}\nVoici ma preuve de paiement :`)}`}
-              target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center rounded-[12px] border-0 p-4 text-[15px] font-semibold text-white no-underline" style={{ background: "#25D366" }}>
-              Envoyer ma preuve sur WhatsApp
-            </a>
+            <button type="button" onClick={sendProof} disabled={busy} data-testid="consult-send-proof" className={btn} style={{ background: "#25D366" }}>
+              J'ai payé : envoyer ma capture sur WhatsApp
+            </button>
           </div>
         ) : (
           <>

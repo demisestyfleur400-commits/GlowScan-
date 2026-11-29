@@ -106,11 +106,12 @@ export default function Premium() {
             <div className="flex flex-col gap-3 rounded-[16px] p-4" style={{ background: "#f7e8dc", color: "#7a3f1d" }}>
               <b className="text-[16px] font-semibold">Paiement en cours de vérification</b>
               <span className="text-[14px] leading-relaxed">Nous vérifions votre paiement auprès de l'opérateur. Plus s'active dès la confirmation{pending?.reference ? ` (réf. ${pending.reference})` : ""}.</span>
-              {ownerWaUrl && (
-                <button type="button" onClick={() => window.open(ownerWaUrl, "_blank", "noopener,noreferrer")} className="self-start rounded-[10px] border-0 px-4 py-2.5 text-[14px] font-semibold text-white" style={{ background: G.dark }}>
-                  Envoyer la capture sur WhatsApp
-                </button>
-              )}
+              {/* Toujours possible d'envoyer la capture, même en revenant plus tard sur la page. */}
+              <button type="button" data-testid="premium-whatsapp"
+                onClick={() => window.open(ownerWaUrl || `https://wa.me/237674377959?text=${encodeURIComponent(`GlowScan Plus — paiement effectué\nRéférence : ${pending?.reference || "—"}\n\nVoici la capture du SMS de confirmation :`)}`, "_blank", "noopener,noreferrer")}
+                className="self-start rounded-[10px] border-0 px-4 py-2.5 text-[14px] font-semibold text-white" style={{ background: "#25D366" }}>
+                Envoyer la capture sur WhatsApp
+              </button>
             </div>
             <button type="button" onClick={() => setLocation("/analyze")} className="self-center border-0 bg-transparent p-1 text-[14px] font-semibold" style={{ color: G.dark }}>Continuer avec l'analyse gratuite</button>
           </>
