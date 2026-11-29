@@ -219,14 +219,13 @@ export default function Admin() {
       if (res.ok) { const d = await res.json(); setConsults(d.consultations || []); }
     } catch {}
   };
-  // Aucun crédit sans ID de transaction de l'opérateur : comparez la référence du
-  // patient à votre relevé Mobile Money, puis confirmez l'ID exact.
+  // Paiement vérifié sur la capture WhatsApp : une simple confirmation suffit (pas d'ID
+  // à saisir ; le serveur enregistre une référence interne unique).
   const confirmConsult = async (id: number, patientRef?: string | null) => {
-    const operatorRef = window.prompt("ID de transaction de l'opérateur (vérifié sur votre relevé Mobile Money)", patientRef || "")?.trim();
-    if (!operatorRef) return;
+    if (!window.confirm(`Confirmer le paiement de la consultation #${id} ?\nVérifiez d'abord la capture reçue sur WhatsApp.${patientRef ? `\n(${patientRef})` : ""}`)) return;
     setConsultsBusy(id);
     try {
-      const res = await fetch(`/api/admin/consultations/${id}/confirm`, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": adminKey }, body: JSON.stringify({ operatorRef }) });
+      const res = await fetch(`/api/admin/consultations/${id}/confirm`, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": adminKey }, body: JSON.stringify({}) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) window.alert(d?.message || "Confirmation impossible");
       fetchConsults(adminKey); fetchRecon(adminKey);
@@ -399,11 +398,10 @@ export default function Admin() {
   };
 
   const confirmPremiumRequest = async (id: number) => {
-    // Aucune activation sans l'ID de transaction de l'opérateur (preuve du paiement).
-    const operatorRef = window.prompt("ID de transaction de l'opérateur (obligatoire pour activer)")?.trim();
-    if (!operatorRef) return;
+    // Activation après vérification de la capture WhatsApp : pas d'ID à saisir.
+    if (!window.confirm("Activer cet abonnement ?\nVérifiez d'abord la capture reçue sur WhatsApp.")) return;
     try {
-      const res = await fetch(`/api/admin/premium/confirm/${id}`, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": adminKey }, body: JSON.stringify({ operatorRef }) });
+      const res = await fetch(`/api/admin/premium/confirm/${id}`, { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": adminKey }, body: JSON.stringify({}) });
       const d = await res.json().catch(() => ({}));
       setPremiumReqMsg(res.ok ? "✅ Premium activé avec succès" : `❌ ${d?.message || "Erreur lors de l'activation"}`);
       if (res.ok) { fetchPremiumRequests(adminKey); fetchSubscribers(adminKey); }

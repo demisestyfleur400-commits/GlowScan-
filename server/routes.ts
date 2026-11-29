@@ -1171,9 +1171,11 @@ export async function registerRoutes(
     if (!checkDatasetKey(req)) return res.status(403).json({ message: "Accès refusé" });
     try {
       const id = parseInt(req.params.id);
-      // L'admin a comparé la référence du patient à son relevé Mobile Money :
-      // l'ID de transaction de l'opérateur est obligatoire et ne sert qu'une fois.
-      try { await recordConsultationPayment(id, String(req.body?.operatorRef || "")); }
+      // L'admin a vérifié la capture reçue sur WhatsApp. L'ID de l'opérateur est
+      // facultatif : sans lui, une référence interne unique à la consultation est
+      // enregistrée (le registre refuse toujours de créditer deux fois).
+      const operatorRef = String(req.body?.operatorRef || "").trim() || `WA-CONSULT-${id}`;
+      try { await recordConsultationPayment(id, operatorRef); }
       catch (e: any) {
         if (e instanceof WalletError) return res.status(e.code === "TXN_ALREADY_USED" ? 409 : 400).json({ message: e.message });
         console.error(`[admin/confirm] registre (migration 0017 appliquée ?) : ${e?.message}`);
@@ -4774,9 +4776,10 @@ Réponds en 2-4 phrases max, sois direct et utile.`;
     try {
       const [pr] = await db.select().from(premiumRequests).where(eq(premiumRequests.id, requestId)).limit(1);
       if (!pr) return res.status(404).json({ message: "Demande introuvable" });
-      // Aucune activation sans ID de transaction de l'opérateur (preuve du paiement).
-      const operatorRef = String(req.body?.operatorRef || "").trim();
-      if (!/^[A-Za-z0-9._-]{6,40}$/.test(operatorRef)) return res.status(400).json({ message: "ID de transaction de l'opérateur requis (6 à 40 caractères)" });
+      // Activation après vérification de la capture WhatsApp. L'ID de l'opérateur est
+      // facultatif : sans lui, on garde la référence de la demande (unique).
+      const operatorRef = String(req.body?.operatorRef || "").trim() || `WA-${pr.reference}`;
+      if (!/^[A-Za-z0-9._-]{6,40}$/.test(operatorRef)) return res.status(400).json({ message: "Référence invalide (lettres, chiffres, . _ -)" });
       const planInfo = PREMIUM_PLANS[planOfAmount(pr.amount)];
 
       // Marquer comme confirmée
