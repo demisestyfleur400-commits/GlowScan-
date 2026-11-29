@@ -9,6 +9,7 @@ import { useDermInstall } from "@/hooks/use-derm-install";
 import { useProAccount } from "@/hooks/use-pro";
 import { D, FONT_UI, ensureDermFonts, patientCode } from "./tokens";
 import { prefetchDermScreens } from "@/lib/dermPrefetch";
+import { enableOfflineData, isInstalledApp, useOfflineState } from "@/lib/offline";
 
 // ════════════════════════════════════════════════════════════════════════
 // Cadre de l'espace médical GlowScan Derm (handoff « espace médical », §2).
@@ -146,6 +147,9 @@ export function DermShell({ active, children, showBack, onBack, allowExpired }: 
   // Le logiciel s'appelle « GlowScan Derm » dans la fenêtre et la barre des tâches.
   useEffect(() => { document.title = "GlowScan Derm"; }, [active]);
   useEffect(() => { if (acc) prefetchDermScreens(); }, [acc]);
+  // Hors connexion : données gardées sur l'ordinateur seulement dans le logiciel installé.
+  useEffect(() => { if (acc) enableOfflineData(); }, [acc]);
+  const { offline, savedAt } = useOfflineState();
 
   const items = isSecretary ? NAV.filter((n) => SECRETARY_KEYS.includes(n.key)) : NAV;
   const meName = isSecretary
@@ -233,7 +237,15 @@ export function DermShell({ active, children, showBack, onBack, allowExpired }: 
           <button type="button" onClick={() => setDrawer(false)} aria-label="Fermer le menu" className="absolute cursor-pointer" style={{ left: 258, top: 14, border: 0, background: "#fff", borderRadius: 8, padding: 6, color: D.text }}><X size={18} /></button>
         </div>
       )}
-      <main className="md:ml-[250px]">
+      {offline && (
+        <div role="status" data-testid="derm-offline-banner" className="fixed bottom-0 right-0 z-40 left-0 md:left-[250px] flex items-center justify-center text-center"
+          style={{ gap: 8, padding: "10px 16px", background: "#3d2f0b", color: "#fff6dc", fontSize: 12, fontWeight: 600, fontFamily: FONT_UI }}>
+          {isInstalledApp()
+            ? <>Hors connexion · vous consultez les données gardées sur cet ordinateur{savedAt ? ` (mises à jour le ${new Date(savedAt).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })})` : ""}. Les nouvelles saisies seront possibles au retour d'internet.</>
+            : <>Hors connexion · installez GlowScan Derm sur cet ordinateur pour consulter vos dossiers sans internet.</>}
+        </div>
+      )}
+      <main className="md:ml-[250px]" style={offline ? { paddingBottom: 44 } : undefined}>
         <div className="sticky top-0 z-20 flex items-center px-4 md:px-[35px]" style={{ gap: 14, height: 72, background: "rgba(255,255,255,.82)", borderBottom: "1px solid #e2e8e4", WebkitBackdropFilter: "blur(12px)", backdropFilter: "blur(12px)" }}>
           <button type="button" onClick={() => setDrawer(true)} aria-label="Menu" className="flex-none cursor-pointer md:hidden" style={{ border: 0, background: "none", color: D.text, padding: 4 }}><Menu size={20} /></button>
           {back && (

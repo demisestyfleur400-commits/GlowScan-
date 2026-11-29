@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@shared/models/auth";
 import { apiRequest } from "@/lib/queryClient";
+import { clearOfflineData } from "@/lib/offline";
 
 async function fetchUser(): Promise<User | null> {
   const response = await fetch("/api/auth/user", {
@@ -52,6 +53,9 @@ export function useAuth() {
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
+      // Données gardées pour le hors-connexion : effacées AVANT l'appel au serveur,
+      // pour qu'une déconnexion sans internet nettoie quand même l'ordinateur.
+      await clearOfflineData();
       await apiRequest("POST", "/api/auth/logout");
     },
     onSuccess: () => {
