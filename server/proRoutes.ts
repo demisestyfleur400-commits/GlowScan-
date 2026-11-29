@@ -3385,34 +3385,39 @@ ${patientScans.length === 0 ? '<p class="meta">Aucune analyse enregistrée.</p>'
       const amount = isAnnual ? PRO_PRICE_FCFA * 10 : PRO_PRICE_FCFA;
       const planLabel = isAnnual ? "Annuel 12 mois" : "Mensuel";
 
+      const note = `GlowScan DERM — Abonnement dermato ${planLabel} (${amount} FCFA)`;
       const [existing] = await db.select().from(premiumRequests)
         .where(and(eq(premiumRequests.userId, userId), eq(premiumRequests.status, "pending")))
         .limit(1);
-      if (existing) return res.json({ success: true, request: existing, alreadyPending: true });
-
-      const ref = "PRO-" + Math.random().toString(36).substring(2, 8).toUpperCase();
-      const [request] = await db.insert(premiumRequests).values({
-        userId,
-        reference: ref,
-        method,
-        phone,
-        amount,
-        status: "pending",
-        note: `GlowScan DERM — Abonnement dermato ${planLabel} (${amount} FCFA)`,
-      }).returning();
+      // Une demande déjà en attente : on la met à jour avec le nouveau choix (formule,
+      // opérateur, numéro) et on renvoie AUSSI le lien WhatsApp. Avant, aucun lien
+      // n'était renvoyé : « Envoyer sur WhatsApp » n'ouvrait rien et rien ne partait.
+      let request: any;
+      if (existing) {
+        [request] = await db.update(premiumRequests)
+          .set({ method, phone, amount, note })
+          .where(eq(premiumRequests.id, existing.id))
+          .returning();
+      } else {
+        const ref = "PRO-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+        [request] = await db.insert(premiumRequests).values({
+          userId, reference: ref, method, phone, amount, status: "pending", note,
+        }).returning();
+      }
+      const ref = request.reference;
 
       const msg = encodeURIComponent(
-        `🩺 Nouvel abonnement GlowScan PRO\n\n` +
-        `👨‍⚕️ Dermato : ${req.proAccount.fullName}\n` +
-        `📱 Tel : ${phone}\n` +
-        `💰 Méthode : ${method === "mtn_momo" ? "MTN MoMo" : "Orange Money"}\n` +
-        `📦 Formule : ${planLabel}\n` +
-        `🔑 Référence : ${ref}\n` +
-        `💵 Montant : ${amount} FCFA\n\n` +
-        `➡️ Confirmer dans le dashboard Admin`
+        `Abonnement GlowScan Derm — paiement effectué\n\n` +
+        `Dermatologue : ${req.proAccount.fullName}\n` +
+        `Numéro qui a payé : ${phone}\n` +
+        `Opérateur : ${method === "mtn_momo" ? "MTN Mobile Money" : "Orange Money"}\n` +
+        `Formule : ${planLabel}\n` +
+        `Montant : ${amount.toLocaleString("fr-FR")} FCFA\n` +
+        `Référence : ${ref}\n\n` +
+        `Capture du SMS de confirmation jointe.`
       );
       const ownerWaUrl = `https://wa.me/${OWNER_WHATSAPP}?text=${msg}`;
-      res.json({ success: true, request, ownerWaUrl });
+      res.json({ success: true, request, ownerWaUrl, alreadyPending: !!existing });
     } catch (err) {
       console.error("[pro/subscribe] error:", err);
       res.status(500).json({ message: "Erreur serveur" });

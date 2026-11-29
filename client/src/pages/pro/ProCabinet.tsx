@@ -310,8 +310,14 @@ export default function ProCabinet() {
               <p className="m-0 text-[14px] font-bold text-organic-accent-2-700">Abonnement actif{expiresAt ? ` jusqu'au ${frDate(expiresAt)}` : ""}</p>
             )}
             {pendingReq ? (
-              <div className="rounded-pill bg-organic-accent-100 px-4 py-2.5 text-[13px] font-semibold text-organic-accent-900">
-                Paiement en cours de vérification · {pendingReq.reference}
+              <div className="flex flex-col gap-2">
+                <div className="rounded-pill bg-organic-accent-100 px-4 py-2.5 text-[13px] font-semibold text-organic-accent-900">
+                  Paiement en cours de vérification · {pendingReq.reference}
+                </div>
+                {/* Jamais bloqué : on peut renvoyer la preuve ou changer de formule / d'opérateur. */}
+                <Button variant="outline" onClick={() => setShowSubscribe(true)} className="self-start" data-testid="button-subscribe">
+                  Renvoyer ma preuve de paiement
+                </Button>
               </div>
             ) : (!isActive || isTrial) ? (
               <Button onClick={() => setShowSubscribe(true)} className="self-start" data-testid="button-subscribe">{isActive ? "Activer mon abonnement" : "Réactiver mon abonnement"}</Button>
