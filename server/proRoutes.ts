@@ -1605,7 +1605,7 @@ export function registerProRoutes(app: Express) {
       const scanId = parseInt(req.params.id);
       const schema = z.object({
         patientId: z.number(),
-        clinicalContext: z.record(z.any()).optional(),
+        clinicalContext: z.record(z.string(), z.any()).optional(),
         dermatoNote: z.string().optional().nullable(),
       });
       const data = schema.parse(req.body);

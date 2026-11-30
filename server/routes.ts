@@ -3412,8 +3412,9 @@ RÈGLE ABSOLUE : si la photo actuelle ressemble à un de ces cas corrigés, appl
     } catch (err) {
       if (err instanceof z.ZodError) {
         return res.status(400).json({
-          message: err.errors[0].message,
-          field: err.errors[0].path.join('.'),
+          // .issues : présent en zod 3 et 4 (.errors a disparu en zod 4).
+          message: err.issues[0]?.message,
+          field: err.issues[0]?.path.join('.'),
         });
       }
       console.error("Create Scan Error:", err);
